@@ -4,11 +4,11 @@ from collections import Counter
 
 # Number each shape has in a standard Nigerian Whot deck
 SHAPES = {
-    "circles":      [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14],
-    "triangles":    [1, 2, 3, 5, 7, 8, 9, 10, 11, 12, 13, 14],
-    "crosses":      [1, 2, 3, 5, 7, 10, 11, 13, 14],
-    "squares":      [1, 2, 3, 5, 7, 10, 11, 13, 14],
-    "stars":        [1, 2, 3, 4, 5, 7, 8],
+    "circle":       [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14],
+    "triangle":     [1, 2, 3, 4, 5, 7, 8, 10, 11, 12, 13, 14],
+    "cross":        [1, 2, 3, 5, 7, 10, 11, 13, 14],
+    "square":       [1, 2, 3, 5, 7, 10, 11, 13, 14],
+    "star":         [1, 2, 3, 4, 5, 7, 8],
 }
 
 WHOT_SHAPE = "whot"
@@ -27,3 +27,10 @@ def build_deck():
             deck[(shape, number)] += 1
     deck[(WHOT_SHAPE, WHOT_NUMBER)] += WHOT_COPIES
     return deck
+
+def card_label(card):
+    """Turn a card tuple into a human-readable string."""
+    shape, number = card
+    if shape == WHOT_SHAPE:
+        return "Whot 20"
+    return f"{shape.capitalize()} {number}"
