@@ -2,14 +2,14 @@
 
 from collections import Counter
 
-from .deck import DECK_SIZE, SHAPES, WHOT_SHAPE, build_deck
+from .deck import DECK_SIZE, SHAPES, WHOT_NUMBER, WHOT_SHAPE, build_deck
 
 # The "How much of the market is used?" menu: (text, share of the market still left)
 MARKET_STATUS = [
     ("Untouched - nobody has picked from the market yet", 1.00),
-    ("Only one card has picked", None),
+    ("Only one card has been picked", None),
     ("A little picked (about a quarter gone)", 0.75),
-    ("About haf of the market is gone", 0.50),
+    ("About half of the market is gone", 0.50),
     ("Almost all of the market is gone", 0.15),
     ("I know the exact number of cards left", None),
 ]

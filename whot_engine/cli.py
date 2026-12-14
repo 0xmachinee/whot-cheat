@@ -2,13 +2,8 @@
 
 from collections import Counter
 
-from .deck import (
-    SHAPE_MENU,
-    SHAPES,
-    WHOT_NUMBER,
-    WHOT_SHAPE,
-    card_label,
-)
+from .deck import SHAPE_MENU, SHAPES, WHOT_NUMBER, WHOT_SHAPE, build_deck, card_label
+from .state import MARKET_STATUS, GameState, estimate_market_size
 
 
 def ask_menu(options):
@@ -74,3 +69,56 @@ def ask_cards(title, available, count=None):
         chosen[card] += 1
         print(f" Got it: {card_label(card)}")
     return chosen
+
+def ask_int(prompt, low, high):
+    """Ask for a whole number between low and high."""
+    while True:
+        answer = input(prompt).strip()
+        if answer.isdigit() and low <= int(answer) <= high:
+            return int(answer)
+        print(f" Please type a whole number between {low} and {high}.")
+        
+def setup_game():
+    """Ask the starting questions and return a GameState."""
+    available = build_deck()
+    print("=" * 50)
+    print(" WHOT CHEAT -game setup")
+    print("=" * 50)
+    
+    dealt = ask_int("\n1) How many cards were shared to each player?", 1, 10)
+    
+    print("\n2) What card is on the board?")
+    board = ask_card(available)
+    available[board] -= 1
+    print(f" Board: {card_label(board)}")
+    
+    print("\n3) How much of the market (the pile) has been used?")
+    status = ask_menu([text for text, _ in MARKET_STATUS])
+    exact = None
+    if status == 5:
+        exact = ask_int(" How many cards are left in the market? ", 0, 54)
+    market_size = estimate_market_size(dealt, status, exact)
+    
+    hand_size = ask_int("\n4) How many cards are in your hand now? ", 0, 30)
+    my_hand = ask_cards("Your hand", available, count=hand_size)
+    my_played = ask_cards("Cards YOU have played", available)
+    opp_played = ask_cards("Cards the OPPONENT has played", available)
+    
+    state = GameState(dealt, board, market_size, my_hand, my_played, opp_played)
+    
+    # Let the user correct our estimate of the opponent's hand
+    answer = input(f"\nI estimate your opponent holds {state.opp_hand_size} cards.\n Press Enter to accept, or type the real number: ").strip()
+    if answer.isdigit():
+        state.opp_hand_override = int(answer)
+    return state 
+
+def show_state(state):
+    """Print what we know so far."""
+    print("\n" + "=" * 50)
+    print(" WHAT WE KNOW")
+    print("=" * 50)
+    print(f" Board card                 :{card_label(state.board)}")
+    print(f" Cards you cannot see       :{state.unseen_total}")
+    print(f" Market (pile)              :about {state.market_size} cards")
+    print(f" Opponent's hand            :{state.opp_hand_size} cards")
+    print(f" Unseen cards by shape and number      :{state.unseen_by_shape()}")
