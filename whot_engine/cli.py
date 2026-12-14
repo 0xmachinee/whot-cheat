@@ -49,4 +49,20 @@ def ask_cards(title, available, count=None):
     """Collect several cards. Returns a counter of the cards chosen. 
     - count given: ask for exactly that many cards.
     - count None: keep asking 'add a card? (y/n)' until you say n.
-    Chosen cards are removed from available"""
+    Chosen cards are removed from 'available', so they cannot be picked twice."""
+    
+    chosen = Counter()
+    while count is None or sum(chosen.values()) < count:
+        if count is None:
+            if input(f"\n{title}: add a card? (y/n): ").strip().lower() != "y":
+                break
+        else:
+            print(f"\n{title} - card {sum(chosen.values()) + 1} of {count}")
+            
+        card = ask_card(available)
+        if card is None:
+            break
+        available[card] -= 1
+        chosen[card] += 1
+        print(f" Got it: {card_label(card)}")
+    return chosen
