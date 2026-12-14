@@ -1,7 +1,15 @@
 """Terminal questions (shape first, then number)."""
 
 from collections import Counter
-from .deck import SHAPES, SHAPE_MENU, WHOT_SHAPE, WHOT_NUMBER, card_label
+
+from .deck import (
+    SHAPE_MENU,
+    SHAPES,
+    WHOT_NUMBER,
+    WHOT_SHAPE,
+    card_label,
+)
+
 
 def ask_menu(options):
     """Show a numbered menu and return the index of the option chosen."""
