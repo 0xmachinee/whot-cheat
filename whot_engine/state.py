@@ -58,10 +58,16 @@ class GameState:
             return min(self.opp_hand_override, self.unseen_total)
         return max(0, self.unseen_total - self.market_size)
     
-    def unseen_by_shape(self):
-        """How many unseen cards each shape had, e.g. {'circle': 11, ...}."""
+    @property
+    def market_now(self):
+        """Market size that agrees with the opponent's hand: unseen - opponent."""
+        return self.unseen_total - self.opp_hand_size
+    
+    def unseen_numbers_by_shape(self):
+        """For each shape, which numbers are unseen and how many copies."""
         unseen = self.unseen()
-        counts = {}
-        for shape in list(SHAPES) + [WHOT_SHAPE]:
-            counts[shape] = sum(n for (s, _), n in unseen.items() if s == shape)
-        return counts
+        result = {}
+        for shape, numbers in SHAPES.items():
+            result[shape] = {n: unseen[(shape, n)] for n in numbers if unseen[(shape, n)] > 0}
+        result[WHOT_SHAPE] = {WHOT_NUMBER: unseen[(WHOT_SHAPE, WHOT_NUMBER)]}
+        return result

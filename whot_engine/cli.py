@@ -4,6 +4,7 @@ from collections import Counter
 
 from .deck import SHAPE_MENU, SHAPES, WHOT_NUMBER, WHOT_SHAPE, build_deck, card_label
 from .state import MARKET_STATUS, GameState, estimate_market_size
+from .predict import predict
 
 
 def ask_menu(options):
@@ -11,15 +12,15 @@ def ask_menu(options):
     for position, text in enumerate(options, start=1):
         print(f" {position}) {text}")
     while True:
-        answer = input(">").strip()
-        if answer .isdigit() and 1 <= int(answer) <= len(options):
+        answer = input("> ").strip()
+        if answer.isdigit() and 1 <= int(answer) <= len(options):
             return int(answer) - 1
         print(" Please type one of the numbers shown.")
         
 def numbers_left(shape, available):
     """Numbers of this shape that still have at least one copy available."""
     if shape == WHOT_SHAPE:
-        return [WHOT_NUMBER] if available [(WHOT_SHAPE, WHOT_NUMBER)] > 0 else []
+        return [WHOT_NUMBER] if available[(WHOT_SHAPE, WHOT_NUMBER)] > 0 else []
     return [number for number in SHAPES[shape] if available[(shape, number)] > 0]
 
 def ask_card(available):
@@ -44,9 +45,9 @@ def ask_card(available):
             answer = input("> ").strip().lower()
             if answer == "b":
                 break
-            if answer .isdigit() and int(answer) in options:
+            if answer.isdigit() and int(answer) in options:
                 return (shape, int(answer))
-            print(f" {shape.capitalize()} has no {answer} available. Choose from {options}.s")
+            print(f" {shape.capitalize()} has no {answer} available. Choose from {options}.")
             
 def ask_cards(title, available, count=None):
     """Collect several cards. Returns a counter of the cards chosen. 
@@ -82,10 +83,10 @@ def setup_game():
     """Ask the starting questions and return a GameState."""
     available = build_deck()
     print("=" * 50)
-    print(" WHOT CHEAT -game setup")
+    print(" WHOT CHEAT - game setup")
     print("=" * 50)
     
-    dealt = ask_int("\n1) How many cards were shared to each player?", 1, 10)
+    dealt = ask_int("\n1) How many cards were shared to each player? ", 1, 10)
     
     print("\n2) What card is on the board?")
     board = ask_card(available)
@@ -119,6 +120,21 @@ def show_state(state):
     print("=" * 50)
     print(f" Board card                 :{card_label(state.board)}")
     print(f" Cards you cannot see       :{state.unseen_total}")
-    print(f" Market (pile)              :about {state.market_size} cards")
+    print(f" Market (pile)              :about {state.market_now} cards")
     print(f" Opponent's hand            :{state.opp_hand_size} cards")
-    print(f" Unseen cards by shape and number      :{state.unseen_by_shape()}")
+    print("\n Unseen cards by shape and number")
+    for shape, numbers in state.unseen_numbers_by_shape().items():
+        total = sum(numbers.values())
+        # Show 20x5 when there are several copies of the same card
+        text = ", ".join(f"{n}x{c}" if c > 1 else str(n) for n, c in numbers.items())
+        print(f"  {shape.capitalize():<9}({total:>2}) {text}")
+    print("=" * 50)
+    
+    def pct(x):
+        """0.1042 -> ' 10.4%'"""
+        return f"{x*100:5.1f}%"
+    
+    def show_prediction(state):
+        """Print the predictions."""
+        result = predict(state)
+        print("\n" + "=" * 62)
