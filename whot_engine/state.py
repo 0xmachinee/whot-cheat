@@ -36,7 +36,7 @@ class GameState:
         self.my_hand = Counter(my_hand)             # cards in my hand now
         self.my_played = Counter(my_played)         # cards I have played 
         self.opp_played = Counter(opp_played)       # cards the opponent has played
-        self.opp_hand_override = None               # set if the user corrects our estimate
+        self.opp_hand_override: int | None = None   # set if the user corrects our estimate
         
     def seen(self):
         """Every card we have seen with our own eyes."""

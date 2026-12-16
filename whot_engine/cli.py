@@ -2,9 +2,16 @@
 
 from collections import Counter
 
-from .deck import SHAPE_MENU, SHAPES, WHOT_NUMBER, WHOT_SHAPE, build_deck, card_label
-from .state import MARKET_STATUS, GameState, estimate_market_size
+from .deck import (
+    SHAPE_MENU,
+    SHAPES,
+    WHOT_NUMBER,
+    WHOT_SHAPE,
+    build_deck,
+    card_label,
+)
 from .predict import predict
+from .state import MARKET_STATUS, GameState, estimate_market_size
 
 
 def ask_menu(options):
@@ -130,11 +137,29 @@ def show_state(state):
         print(f"  {shape.capitalize():<9}({total:>2}) {text}")
     print("=" * 50)
     
-    def pct(x):
-        """0.1042 -> ' 10.4%'"""
-        return f"{x*100:5.1f}%"
+def pct(x):
+    """0.1042 -> ' 10.4%'"""
+    return f"{x*100:5.1f}%"
     
-    def show_prediction(state):
-        """Print the predictions."""
-        result = predict(state)
-        print("\n" + "=" * 62)
+def show_prediction(state):
+    """Print the predictions."""
+    result = predict(state)
+    print("\n" + "=" * 62)
+    print(" PREDICTIONS")
+    print("=" * 62)
+    print(f" Any single unseen card: {pct(result['single_card'])} chance the opponent holds it")
+        
+    print("\n By shape")
+    print(f" {'Shape':<10}{'Unseen':<9}{'Opponent holds about':23}{'Next market card'}")
+    print(" " + "-" * 58)
+    for row in result["shapes"]:
+        print(f" {row['shape'].capitalize():<10}{row['unseen']:<9}"
+              f"{row['expected_with_opponent']:<23.1f}{pct(row['next_market_card'])}")
+            
+    print("\n Danger cards (chance the opponent holds at least one)")
+    print(f" {'Card':<6}{'Meaning':<26}{'Unseen':<8}{'Opponent':<10}{'Next market'}")
+    print(" " + "-" * 58)
+    for row in result["specials"]:
+        print(f" {row['number']:<6}{row['meaning']:<26}{row['unseen']:<8}"
+              f"{pct(row['opponent_has_one']):<10}{pct(row['next_market_card'])}")
+    print("=" * 62)
