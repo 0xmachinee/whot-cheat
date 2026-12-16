@@ -42,13 +42,11 @@ class GameState:
         self.my_hand = Counter(my_hand)  # cards in my hand now
         self.my_played = Counter(my_played)  # cards I have played
         self.opp_played = Counter(opp_played)  # cards the opponent has played
-        self.opp_hand_override: int | None = (
-            None  # set if the user corrects our estimate
-        )
+        self.pile = Counter()  # cards that were covered on the board
 
     def seen(self):
         """Every card we have seen with our own eyes."""
-        return self.my_hand + self.my_played + self.opp_played + Counter([self.board])
+        return self.my_hand + self.my_played + self.opp_played + self.pile + Counter([self.board])
 
     def unseen(self):
         """Cards that are in the market OR in the opponent's hand."""
@@ -62,8 +60,6 @@ class GameState:
     @property
     def opp_hand_size(self):
         """How many cards are in the opponent's hand."""
-        if self.opp_hand_override is not None:
-            return min(self.opp_hand_override, self.unseen_total)
         return max(0, self.unseen_total - self.market_size)
 
     @property
@@ -81,3 +77,36 @@ class GameState:
             }
         result[WHOT_SHAPE] = {WHOT_NUMBER: unseen[(WHOT_SHAPE, WHOT_NUMBER)]}
         return result
+    
+    
+    def set_opponent_hand(self, count):
+        """The user tells us how many cards the opponent really holds."""
+        count = min(count, self.unseen_total)
+        self.market_size = self.unseen_total - count
+             
+        
+    def i_play(self, card):
+        """I put a card from my hand on the board."""
+        self.my_hand[card] -= 1
+        self.pile[self.board] += 1  # the old board card is now covered
+        self.board = card
+        
+        
+    def opponent_plays(self, card):
+        """The opponent puts a card on the board."""
+        if self.opp_hand_size == 0:
+            # They played a card, so they had one: our market estimate was too big.
+            self.market_size = max(0, self.market_size - 1)
+        self.pile[self.board] += 1  
+        self.board = card
+        
+        
+    def i_pick(self, cards):
+        """I pick cards (a Counter) from the market. I can see them, so they are mine."""
+        self.my_hand += Counter(cards)
+        self.market_size = max(0, self.market_size - sum(cards.values()))
+        
+    
+    def opponent_picks(self, count):
+        """The opponent picks cards from the market. I cannot see them."""
+        self.market_size = max(0, self.market_size - count)

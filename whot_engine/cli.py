@@ -126,7 +126,7 @@ def setup_game():
         f"\nI estimate your opponent holds {state.opp_hand_size} cards.\n Press Enter to accept, or type the real number: "
     ).strip()
     if answer.isdigit():
-        state.opp_hand_override = int(answer)
+        state.set_opponent_hand(int(answer))
     return state
 
 
@@ -181,3 +181,73 @@ def show_prediction(state):
             f"{pct(row['opponent_has_one']):<10}{pct(row['next_market_card'])}"
         )
     print("=" * 62)
+
+
+def show_summary(state):
+    """One short line printed after every move."""
+    print(
+        f"\n >> Opponent holds {state.opp_hand_size} cards | "
+        f"market {state.market_now} | unseen {state.unseen_total} | "
+        f"board {card_label(state.board)}"
+    )
+    
+    
+def play_my_card(state):
+    """I played a card. It must be one of the cards in my hand."""
+    if sum(state.my_hand.values()) == 0:
+        print(" You have no cards in your hand.")
+        return
+    print("\nWhich card did you play? (choose from your hand)")
+    card = ask_card(Counter(state.my_hand))
+    if card is not None:
+        state.i_play(card)
+        
+        
+def play_opponent_card(state):
+    """ The opponent played a card. It must be a card I have not seen yet."""
+    print("\nWhich card did the opponent play?")
+    card = ask_card(state.unseen())
+    if card is not None:
+        state.opponent_plays(card)
+        
+        
+def pick_my_cards(state):
+    """I picked cards from the market, and I can see which ones."""
+    count = ask_int("\nHow many cards did you pick? ", 1, 10)
+    cards = ask_cards("card you picked", state.unseen(), count=count)
+    state.i_pick(cards)
+    
+    
+def pick_opponent_cards(state):
+    """The opponent picked cards from the market. I only know how many."""
+    count = ask_int("\nHow many cards did the opponent pick? ", 1, 10)
+    state.opponent_picks(count)
+    
+    
+def correct_opponent_hand(state):
+    """The user can count the opponent's cards and fix our estimate."""
+    count = ask_int("\nHow many cards does the opponent really hold? ",0, 30)
+    state.set_opponent_hand(count)
+    
+    
+def game_loop(state):
+    """Keep asking what happened, and update the numbers after every move."""
+    actions = [
+        ("I played a card", play_my_card),
+        ("The opponent played a card", play_opponent_card),
+        ("I picked cards from the market", pick_my_cards),
+        ("The opponent picked cards from the market", pick_opponent_cards),
+        ("Correct the opponent's hand size", correct_opponent_hand),
+        ("Show full predictions", show_prediction),
+        ("quit", None),
+    ]
+    while True:
+        print("\n" + "-" * 50)
+        print(" WHAT JUST HAPPENED?")
+        choice = ask_menu([text for text, _ in actions])
+        action = actions[choice][1]
+        if action is None:
+            print("\nGood game!")
+            return
+        action(state)
+        show_summary(state)
