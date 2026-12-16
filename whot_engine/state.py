@@ -46,7 +46,13 @@ class GameState:
 
     def seen(self):
         """Every card we have seen with our own eyes."""
-        return self.my_hand + self.my_played + self.opp_played + self.pile + Counter([self.board])
+        return (
+            self.my_hand
+            + self.my_played
+            + self.opp_played
+            + self.pile
+            + Counter([self.board])
+        )
 
     def unseen(self):
         """Cards that are in the market OR in the opponent's hand."""
@@ -77,36 +83,31 @@ class GameState:
             }
         result[WHOT_SHAPE] = {WHOT_NUMBER: unseen[(WHOT_SHAPE, WHOT_NUMBER)]}
         return result
-    
-    
+
     def set_opponent_hand(self, count):
         """The user tells us how many cards the opponent really holds."""
         count = min(count, self.unseen_total)
         self.market_size = self.unseen_total - count
-             
-        
+
     def i_play(self, card):
         """I put a card from my hand on the board."""
         self.my_hand[card] -= 1
         self.pile[self.board] += 1  # the old board card is now covered
         self.board = card
-        
-        
+
     def opponent_plays(self, card):
         """The opponent puts a card on the board."""
         if self.opp_hand_size == 0:
             # They played a card, so they had one: our market estimate was too big.
             self.market_size = max(0, self.market_size - 1)
-        self.pile[self.board] += 1  
+        self.pile[self.board] += 1
         self.board = card
-        
-        
+
     def i_pick(self, cards):
         """I pick cards (a Counter) from the market. I can see them, so they are mine."""
         self.my_hand += Counter(cards)
         self.market_size = max(0, self.market_size - sum(cards.values()))
-        
-    
+
     def opponent_picks(self, count):
         """The opponent picks cards from the market. I cannot see them."""
         self.market_size = max(0, self.market_size - count)

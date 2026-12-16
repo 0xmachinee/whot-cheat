@@ -190,8 +190,8 @@ def show_summary(state):
         f"market {state.market_now} | unseen {state.unseen_total} | "
         f"board {card_label(state.board)}"
     )
-    
-    
+
+
 def play_my_card(state):
     """I played a card. It must be one of the cards in my hand."""
     if sum(state.my_hand.values()) == 0:
@@ -201,35 +201,35 @@ def play_my_card(state):
     card = ask_card(Counter(state.my_hand))
     if card is not None:
         state.i_play(card)
-        
-        
+
+
 def play_opponent_card(state):
-    """ The opponent played a card. It must be a card I have not seen yet."""
+    """The opponent played a card. It must be a card I have not seen yet."""
     print("\nWhich card did the opponent play?")
     card = ask_card(state.unseen())
     if card is not None:
         state.opponent_plays(card)
-        
-        
+
+
 def pick_my_cards(state):
     """I picked cards from the market, and I can see which ones."""
     count = ask_int("\nHow many cards did you pick? ", 1, 10)
     cards = ask_cards("card you picked", state.unseen(), count=count)
     state.i_pick(cards)
-    
-    
+
+
 def pick_opponent_cards(state):
     """The opponent picked cards from the market. I only know how many."""
     count = ask_int("\nHow many cards did the opponent pick? ", 1, 10)
     state.opponent_picks(count)
-    
-    
+
+
 def correct_opponent_hand(state):
     """The user can count the opponent's cards and fix our estimate."""
-    count = ask_int("\nHow many cards does the opponent really hold? ",0, 30)
+    count = ask_int("\nHow many cards does the opponent really hold? ", 0, 30)
     state.set_opponent_hand(count)
-    
-    
+
+
 def game_loop(state):
     """Keep asking what happened, and update the numbers after every move."""
     actions = [
