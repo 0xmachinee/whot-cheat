@@ -31,6 +31,33 @@ def estimate_market_size(cards_dealt_each, status, exact=None):
     return start if share == 1.0 else max(1, round(start * share))
 
 
+def fit_to_total(belief, copies, target):
+    """
+    Scale the chances in 'belief' so that they add up to 'target' cards.
+
+    belief: {card: chance that ONE copy of that card is in the opponents hand}
+    copies: {card: how many copies of that card is unseen}
+    Too many cards: shrink every chance. Too few: grow the ones below 1
+    (a chance can never go above 1, so repeat until the numbers settle).
+    """
+    belief = dict(belief)
+    for _ in range(100):
+        total = sum(copies[c] * v for c, v in belief.items())
+        if abs(total - target) < 1e-9:
+            break
+        if total == 0: # everything is zero" start again with equal chances
+            every_copy = sum(copies[c] for c in belief)
+            return {c: min(1.0, target / every_copy) for c in belief}
+        if total > target:
+            return {c: v * target / total for c, v in belief.items()}
+        fixed = sum(copies[c] * v for c , v in belief.items() if v >=1)
+        free = total - fixed
+        if free <= 0:
+            break
+        scale = (target - fixed) / freebelief = {c: (v if v >= 1 else min(1.0, v * scale)) for c, v in belief.items()}
+    return belief
+
+
 class GameState:
     def __init__(self, dealt, board, market_size, my_hand, my_played, opp_played):
         self.deck = build_deck()
@@ -43,6 +70,9 @@ class GameState:
         self.my_played = Counter(my_played)  # cards I have played
         self.opp_played = Counter(opp_played)  # cards the opponent has played
         self.pile = Counter()  # cards that were covered on the board
+        # the shape that must be followed ( a whot card lets its player pick one)
+        self.board_shape = None if board[0] == WHOT_SHAPE else board[0]
+        self.belief = {} # what we believed before the last move, see belief()
 
     def seen(self):
         """Every card we have seen with our own eyes."""
@@ -84,30 +114,20 @@ class GameState:
         result[WHOT_SHAPE] = {WHOT_NUMBER: unseen[(WHOT_SHAPE, WHOT_NUMBER)]}
         return result
 
-    def set_opponent_hand(self, count):
-        """The user tells us how many cards the opponent really holds."""
-        count = min(count, self.unseen_total)
-        self.market_size = self.unseen_total - count
-
-    def i_play(self, card):
-        """I put a card from my hand on the board."""
-        self.my_hand[card] -= 1
-        self.pile[self.board] += 1  # the old board card is now covered
-        self.board = card
-
-    def opponent_plays(self, card):
-        """The opponent puts a card on the board."""
-        if self.opp_hand_size == 0:
-            # They played a card, so they had one: our market estimate was too big.
-            self.market_size = max(0, self.market_size - 1)
-        self.pile[self.board] += 1
-        self.board = card
-
-    def i_pick(self, cards):
-        """I pick cards (a Counter) from the market. I can see them, so they are mine."""
-        self.my_hand += Counter(cards)
-        self.market_size = max(0, self.market_size - sum(cards.values()))
-
-    def opponent_picks(self, count):
-        """The opponent picks cards from the market. I cannot see them."""
-        self.market_size = max(0, self.market_size - count)
+    def belief(self):
+        """
+        chance that ONE copy of each unseen card is in the opponent's hand.
+        
+        with no clues every card gets the same chance: hand size / unseen cards.
+        Clues (see opponent_picks) move chances up or down, and we always scale the result so it add up to the opponent's hand size.
+        """
+        unseen = self.unseen()
+        total = sum(unseen.values())
+        if total == 0:
+            return{}
+        hand = self.opp_hand_size
+        start = {card: self._belief.get(card, hand / total) for card in unseen}
+        return fit_to_total(start, unseen, hand)
+    
+    def _remember(self):
+        
