@@ -104,6 +104,7 @@ def setup_game():
 
     print("\n2) What card is on the board?")
     board = ask_card(available)
+    assert board is not None  # the deck is full at the start, so a card is always found
     available[board] -= 1
     print(f" Board: {card_label(board)}")
 
@@ -120,6 +121,8 @@ def setup_game():
     opp_played = ask_cards("Cards the OPPONENT has played", available)
 
     state = GameState(dealt, board, market_size, my_hand, my_played, opp_played)
+    if board[0] == WHOT_SHAPE:
+        ask_shape_request(state)
 
     # Let the user correct our estimate of the opponent's hand
     answer = input(
@@ -160,7 +163,7 @@ def show_prediction(state):
     print(" PREDICTIONS")
     print("=" * 62)
     print(
-        f" Any single unseen card: {pct(result['single_card'])} chance the opponent holds it"
+        f" An average unseen card: {pct(result['single_card'])} chance the opponent holds it"
     )
 
     print("\n By shape")
@@ -183,6 +186,14 @@ def show_prediction(state):
     print("=" * 62)
 
 
+def ask_shape_request(state):
+    """Someone played a Whot card, so ask which shape they asked for."""
+    print("\nWhich shape was asked for?")
+    shapes = list(SHAPES)
+    shape = shapes[ask_menu([name.capitalize() for name in shapes])]
+    state.request_shape(shape)
+
+
 def show_summary(state):
     """One short line printed after every move."""
     print(
@@ -201,6 +212,8 @@ def play_my_card(state):
     card = ask_card(Counter(state.my_hand))
     if card is not None:
         state.i_play(card)
+        if card[0] == WHOT_SHAPE:
+            ask_shape_request(state)
 
 
 def play_opponent_card(state):
@@ -209,6 +222,8 @@ def play_opponent_card(state):
     card = ask_card(state.unseen())
     if card is not None:
         state.opponent_plays(card)
+        if card[0] == WHOT_SHAPE:
+            ask_shape_request(state)
 
 
 def pick_my_cards(state):
@@ -221,7 +236,17 @@ def pick_my_cards(state):
 def pick_opponent_cards(state):
     """The opponent picked cards from the market. I only know how many."""
     count = ask_int("\nHow many cards did the opponent pick? ", 1, 10)
-    state.opponent_picks(count)
+    print(" Pick 'n' if they were forced (Pick Two, Pick Three, General Market).")
+    answer = input(" Did they pick because they had nothing to play? (y/n): ")
+    could_not_play = answer.strip().lower() == "y"
+    used_clue = state.opponent_picks(count, could_not_play)
+    if used_clue:
+        text = f"no {state.board_shape} cards, no Whot"
+        if state.board[0] != WHOT_SHAPE:
+            text += f", no {state.board[1]}s"
+        print(f" Clue used: before picking, their hand probably had {text}")
+    elif could_not_play:
+        print(" I do not know which shape to follow, so I could not use that clue.")
 
 
 def correct_opponent_hand(state):

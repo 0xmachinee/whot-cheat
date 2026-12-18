@@ -45,16 +45,17 @@ def fit_to_total(belief, copies, target):
         total = sum(copies[c] * v for c, v in belief.items())
         if abs(total - target) < 1e-9:
             break
-        if total == 0: # everything is zero" start again with equal chances
+        if total == 0:  # everything is zero" start again with equal chances
             every_copy = sum(copies[c] for c in belief)
             return {c: min(1.0, target / every_copy) for c in belief}
         if total > target:
             return {c: v * target / total for c, v in belief.items()}
-        fixed = sum(copies[c] * v for c , v in belief.items() if v >=1)
+        fixed = sum(copies[c] * v for c, v in belief.items() if v >= 1)
         free = total - fixed
         if free <= 0:
             break
-        scale = (target - fixed) / freebelief = {c: (v if v >= 1 else min(1.0, v * scale)) for c, v in belief.items()}
+        scale = (target - fixed) / free
+        belief = {c: (v if v >= 1 else min(1.0, v * scale)) for c, v in belief.items()}
     return belief
 
 
@@ -72,7 +73,7 @@ class GameState:
         self.pile = Counter()  # cards that were covered on the board
         # the shape that must be followed ( a whot card lets its player pick one)
         self.board_shape = None if board[0] == WHOT_SHAPE else board[0]
-        self.belief = {} # what we believed before the last move, see belief()
+        self._belief = {}  # what we believed before the last move, see belief()
 
     def seen(self):
         """Every card we have seen with our own eyes."""
@@ -117,17 +118,102 @@ class GameState:
     def belief(self):
         """
         chance that ONE copy of each unseen card is in the opponent's hand.
-        
+
         with no clues every card gets the same chance: hand size / unseen cards.
         Clues (see opponent_picks) move chances up or down, and we always scale the result so it add up to the opponent's hand size.
         """
         unseen = self.unseen()
         total = sum(unseen.values())
         if total == 0:
-            return{}
+            return {}
         hand = self.opp_hand_size
         start = {card: self._belief.get(card, hand / total) for card in unseen}
         return fit_to_total(start, unseen, hand)
-    
+
     def _remember(self):
-        
+        """Keep today's belief for the next move (unless the hand is empty)."""
+        if self.opp_hand_size > 0:
+            self._belief = self.belief()
+
+    def set_opponent_hand(self, count):
+        """The user tells us how many cards the opponent really holds."""
+        self._remember()
+        count = min(count, self.unseen_total)
+        self.market_size = self.unseen_total - count
+
+    def request_shape(self, shape):
+        """Someone played a Whot card and asked for this shape."""
+        self.board_shape = shape
+
+    def _new_board(self, card):
+        """Put a card on the board. The old board card is now covered."""
+        self.pile[self.board] += 1
+        self.board = card
+        self.board_shape = None if card[0] == WHOT_SHAPE else card[0]
+
+    def i_play(self, card):
+        """I put card from my hand on the board."""
+        self.my_hand[card] -= 1
+        self._new_board(card)
+
+    def opponent_plays(self, card):
+        """The opponent puts a card on the board."""
+        self._remember()
+        if self.opp_hand_size == 0:
+            # They played a card, so they had one: our market estimate was too big
+            self.market_size = max(0, self.market_size - 1)
+        self._new_board(card)
+
+    def i_pick(self, cards):
+        """I pick cards (a Counter) from the market. I can see them, so they are mine."""
+        self._remember()
+        self.my_hand += Counter(cards)
+        self.market_size = max(0, self.market_size - sum(cards.values()))
+
+    def can_play_on_board(self, card):
+        """Could this card be played on the board card? (same shape, same number, or Whot)"""
+        shape, number = card
+        return (
+            shape == WHOT_SHAPE or shape == self.board_shape or number == self.board[1]
+        )
+
+    def _without_playable_cards(self, belief):
+        """
+        Clue: the opponent could not play, so their hand has no playable card.
+        Returns the new beliefs, or None if the clue does not make sense.
+        """
+        unseen = self.unseen()
+        hand = self.opp_hand_size
+        allowed = [c for c in belief if not self.can_play_on_board(c)]
+        allowed_copies = sum(unseen[c] for c in allowed)
+        if allowed_copies < hand or allowed_copies == 0:
+            return None  # they cannot be holding only unplayable cards
+        start = {c: (belief[c] if c in allowed else 0.0) for c in belief}
+        if sum(unseen[c] * start[c] for c in allowed) <= 0:
+            start = {
+                c: (hand / allowed_copies if c in allowed else 0.0) for c in belief
+            }
+        return fit_to_total(start, unseen, hand)
+
+    def opponent_picks(self, count, could_not_play=False):
+        """
+        The opponent picks cards from the market. I cannot see them.
+        could_not_play=True means they picked because they had nothing to play.
+        Returns True if that clue was used.
+        """
+        belief = self.belief()
+        used_clue = False
+        if could_not_play and self.board_shape is not None:
+            narrowed = self._without_playable_cards(belief)
+            if narrowed is not None:
+                belief = narrowed
+                used_clue = True
+
+        market = self.market_now
+        count = min(count, market)
+        if count > 0:
+            # Every card in the market is equally likely to be one they picked
+            belief = {c: v + (1 - v) * count / market for c, v in belief.items()}
+        self._belief = belief
+        self.market_size = max(0, self.market_size - count)
+        return used_clue
