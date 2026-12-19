@@ -1,5 +1,6 @@
 """state.py - everything we know about the game right now."""
 
+import copy
 from collections import Counter
 
 from .deck import DECK_SIZE, SHAPES, WHOT_NUMBER, WHOT_SHAPE, build_deck
@@ -38,21 +39,25 @@ def fit_to_total(belief, copies, target):
     belief: {card: chance that ONE copy of that card is in the opponents hand}
     copies: {card: how many copies of that card is unseen}
     Too many cards: shrink every chance. Too few: grow the ones below 1
-    (a chance can never go above 1, so repeat until the numbers settle).
+    (a chance can never go above 1, so repeat until the numbers settle). if every card with a chance is already at 1, the clues cannot be all true, so the cards that were ruled out (chance 0) are lifted equally to make up the difference.
     """
     belief = dict(belief)
     for _ in range(100):
         total = sum(copies[c] * v for c, v in belief.items())
         if abs(total - target) < 1e-9:
             break
-        if total == 0:  # everything is zero" start again with equal chances
-            every_copy = sum(copies[c] for c in belief)
-            return {c: min(1.0, target / every_copy) for c in belief}
         if total > target:
             return {c: v * target / total for c, v in belief.items()}
         fixed = sum(copies[c] * v for c, v in belief.items() if v >= 1)
         free = total - fixed
         if free <= 0:
+            ruled_out = [c for c, v in belief.items() if v < 1]
+            room = sum(copies[c] for c in ruled_out)
+            if room > 0:
+                share = min(1.0, (target - fixed) / room)
+                belief = {
+                    c: (share if c in ruled_out else v) for c, v in belief.items()
+                }
             break
         scale = (target - fixed) / free
         belief = {c: (v if v >= 1 else min(1.0, v * scale)) for c, v in belief.items()}
@@ -217,3 +222,33 @@ class GameState:
         self._belief = belief
         self.market_size = max(0, self.market_size - count)
         return used_clue
+
+
+def reshuffle(self):
+    """
+    The market ran out, so the covered cards were reshuffled into a new market.
+
+    Before the reshuffle the market was empty, so the opponent holds EVERY card we had not seen. The covered cards are not in the market.
+    """
+    unseen = self.unseen()
+    covered = self.pile + self.my_played + self.opp_played
+    belief = {card: 1.0 for card in unseen}
+    for card, count in covered.items():
+        old = unseen[card]  # copies already unseen (only Whot can have several)
+        belief[card] = old / (old + count)
+    self.pile = Counter()
+    self.my_played = Counter()
+    self.opp_played = Counter()
+    self._belief = belief
+
+    self.market_size = sum(covered.values())
+
+
+def snapshot(self):
+    """A copy of the whole game, so a move can be undone later."""
+    return copy.deepcopy(self)
+
+
+def restore(self, snapshot):
+    """Go back to a snapshot taken earlier."""
+    self.__dict__.update(snapshot.__dict__)

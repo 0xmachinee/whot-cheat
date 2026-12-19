@@ -201,6 +201,8 @@ def show_summary(state):
         f"market {state.market_now} | unseen {state.unseen_total} | "
         f"board {card_label(state.board)}"
     )
+    if state.market_now == 0 and state.unseen_total > 0:
+        print(" The market is empty: every card you have not seen is in their hand.")
 
 
 def play_my_card(state):
@@ -249,6 +251,17 @@ def pick_opponent_cards(state):
         print(" I do not know which shape to follow, so I could not use that clue.")
 
 
+def market_reshuffled(state):
+    """The market ran out, so the covered cards were shuffled into a new market."""
+    covered = sum((state.pile + state.my_played + state.opp_played).values())
+    if covered == 0:
+        print(" There are no covered cards to reshuffle yet.")
+        return
+    state.reshuffle()
+    print(f" {covered} covered cards are back in the market.")
+    print(f" The opponent holds all {state.opp_hand_size} cards you had not seen.")
+
+
 def correct_opponent_hand(state):
     """The user can count the opponent's cards and fix our estimate."""
     count = ask_int("\nHow many cards does the opponent really hold? ", 0, 30)
@@ -257,22 +270,36 @@ def correct_opponent_hand(state):
 
 def game_loop(state):
     """Keep asking what happened, and update the numbers after every move."""
+    history = []  # a snapshot before every move, so the last move can be undone
+
+    def undo(state):
+        if not history:
+            print(" Nothing to undo.")
+            return
+        state.restore(history.pop())
+        print(" Last move undone.")
+
+    # (menu text, what to run, does it change the game?)
     actions = [
-        ("I played a card", play_my_card),
-        ("The opponent played a card", play_opponent_card),
-        ("I picked cards from the market", pick_my_cards),
-        ("The opponent picked cards from the market", pick_opponent_cards),
-        ("Correct the opponent's hand size", correct_opponent_hand),
-        ("Show full predictions", show_prediction),
-        ("quit", None),
+        ("I played a card", play_my_card, True),
+        ("The opponent played a card", play_opponent_card, True),
+        ("I picked cards from the market", pick_my_cards, True),
+        ("The opponent picked cards from the market", pick_opponent_cards, True),
+        ("The market ran out and was reshuffled", market_reshuffled, True),
+        ("Correct the opponent's hand size", correct_opponent_hand, True),
+        ("Show full predictions", show_prediction, False),
+        ("Undo the last move", undo, False),
+        ("quit", None, False),
     ]
     while True:
         print("\n" + "-" * 50)
         print(" WHAT JUST HAPPENED?")
-        choice = ask_menu([text for text, _ in actions])
-        action = actions[choice][1]
+        choice = ask_menu([text for text, _, _ in actions])
+        _, action, changes_game = actions[choice]
         if action is None:
             print("\nGood game!")
             return
+        if changes_game:
+            history.append(state.snapshot())
         action(state)
         show_summary(state)
