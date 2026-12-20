@@ -1,6 +1,7 @@
 """Terminal questions (shape first, then number)."""
 
 from collections import Counter
+from typing import Any
 
 from .deck import (
     SHAPE_MENU,
@@ -158,7 +159,7 @@ def pct(x):
 
 def show_prediction(state):
     """Print the predictions."""
-    result = predict(state)
+    result: dict[str, Any] = predict(state)
     print("\n" + "=" * 62)
     print(" PREDICTIONS")
     print("=" * 62)
