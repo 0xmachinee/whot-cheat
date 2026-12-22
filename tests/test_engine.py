@@ -140,20 +140,26 @@ class PredictTests(unittest.TestCase):
 
     def shape(self, result, name):
         return next(row for row in result["shapes"] if row["shape"] == name)
-    
+
     def test_known_values(self):
         self.assertAlmostEqual(chance_at_least_one(5, 48, 5), 0.438, places=3)
         self.assertAlmostEqual(chance_at_least_one(4, 48, 5), 0.366, places=3)
-        self.assertAlmostEqual(chance_at_least_one(0, 48, 5,), 0.0)
-        
-        
+        self.assertAlmostEqual(
+            chance_at_least_one(
+                0,
+                48,
+                5,
+            ),
+            0.0,
+        )
+
     def test_predictions_without_clues(self):
         result = predict(new_game())
         self.assertAlmostEqual(result["single_card"], 5 / 48)
         self.assertAlmostEqual(self.special(result, 20)["opponent_has_one"], 0.438, 3)
         self.assertAlmostEqual(self.special(result, 1)["opponent_has_one"], 0.366, 3)
         self.assertAlmostEqual(self.special(result, 8)["opponent_has_one"], 0.286, 3)
-        
+
     def test_the_clue_lowers_the_chance_of_playable_cards(self):
         game = new_game()
         used = game.opponent_picks(2, could_not_play=True)
@@ -161,7 +167,7 @@ class PredictTests(unittest.TestCase):
         self.assertTrue(used)
         self.assertAlmostEqual(self.special(result, 20)["opponent_has_one"], 0.22, 2)
         self.assertLess(self.shape(result, "triangle")["expected_with_opponent"], 0.6)
-        
+
     def test_a_forced_pick_is_not_a_clue(self):
         game = new_game()
         used = game.opponent_picks(2, could_not_play=False)
@@ -171,20 +177,20 @@ class PredictTests(unittest.TestCase):
         self.assertGreater(
             self.shape(result, "triangle")["expected_with_opponent"], 1.4
         )
-        
+
     def test_clue_is_skipped_when_the_whot_shape_is_unknown(self):
         game = GameState(5, ("whot", 20), starting_market_size(5), MY_HAND, (), ())
         self.assertFalse(game.opponent_picks(1, could_not_play=True))
         game.request_shape("star")
         self.assertTrue(game.opponent_picks(1, could_not_play=True))
-        
+
     def test_beliefs_add_up_to_the_opponent_hand(self):
         game = new_game()
         game.opponent_picks(2, could_not_play=True)
         unseen = game.unseen()
         total = sum(unseen[card] * chance for card, chance in game.belief().items())
         self.assertAlmostEqual(total, game.opp_hand_size)
-        
+
     def test_every_probability_stays_between_0_and_1(self):
         game = new_game()
         game.opponent_picks(3, could_not_play=True)
@@ -195,7 +201,7 @@ class PredictTests(unittest.TestCase):
         for value in values:
             self.assertGreaterEqual(value, 0.0)
             self.assertLessEqual(value, 1.0)
-        
-        
+
+
 if __name__ == "__main__":
     unittest.main()
