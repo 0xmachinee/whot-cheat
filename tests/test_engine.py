@@ -116,6 +116,15 @@ class StateTests(unittest.TestCase):
                 self.assertEqual(
                     game.opp_hand_size + game.market_now, game.unseen_total
                 )
+                
+    def test_snapshot_and_restore(self):
+        game = new_game()
+        snapshot = game.snapshot()
+        game.opponent_picks(2)
+        self.assertEqual(game.opp_hand_size, 7)
+        game.restore(snapshot)
+        self.assertEqual(game.opp_hand_size, 5)
+        self.assertEqual(game.market_now, 43)
 
 
 class FitTests(unittest.TestCase):
